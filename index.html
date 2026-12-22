@@ -2,584 +2,124 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>VR macOS</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-    body, html {
-      width: 100%; height: 100%;
-      background: #02040a;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      color: #fff;
-      overflow: hidden;
-    }
-    #vr-container {
-      display: flex;
-      width: 100%; height: 100%;
-    }
-    .eye {
-      flex: 1;
-      height: 100%;
-      position: relative;
-      overflow: hidden;
-      perspective: 950px;
-      background-size: cover;
-      background-position: center;
-      transition: background 0.4s ease;
-    }
-
-    /* 1. Стандартный фон по умолчанию */
-    .eye.wp-default {
-      background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 75%, #02040a 100%);
-    }
-
-    /* 2. VR-обои: Кибер-сетка 3D */
-    .eye.wp-vr-grid {
-      background: linear-gradient(180deg, #050814 0%, #0f172a 48%, #1e1b4b 52%, #090d16 100%);
-    }
-    .eye.wp-vr-grid::before {
-      content: "";
-      position: absolute;
-      left: -50%; right: -50%; bottom: -20%; height: 65%;
-      background-image: 
-        linear-gradient(to right, rgba(56, 189, 248, 0.35) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(56, 189, 248, 0.35) 1px, transparent 1px);
-      background-size: 46px 46px;
-      transform: perspective(320px) rotateX(68deg);
-      transform-origin: top center;
-      pointer-events: none;
-    }
-    .eye.wp-vr-grid::after {
-      content: "";
-      position: absolute;
-      top: 18%; left: 50%;
-      width: 220px; height: 220px;
-      transform: translateX(-50%);
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(56, 189, 248, 0.35) 0%, rgba(168, 85, 247, 0.15) 45%, transparent 70%);
-      pointer-events: none;
-    }
-
-    /* 3. VR-обои: Космос */
-    .eye.wp-vr-space {
-      background:
-        radial-gradient(circle at 25% 30%, rgba(139, 92, 246, 0.45) 0%, transparent 45%),
-        radial-gradient(circle at 75% 65%, rgba(14, 165, 233, 0.4) 0%, transparent 50%),
-        radial-gradient(1.5px 1.5px at 20% 20%, #fff, transparent),
-        radial-gradient(1.5px 1.5px at 70% 15%, #fff, transparent),
-        radial-gradient(2px 2px at 45% 60%, #e0f2fe, transparent),
-        radial-gradient(1.5px 1.5px at 85% 40%, #fff, transparent),
-        radial-gradient(1.5px 1.5px at 15% 75%, #fff, transparent),
-        radial-gradient(1.5px 1.5px at 60% 80%, #fff, transparent),
-        #030712;
-    }
-
-    /* 4. Обои macOS Sequoia */
-    .eye.wp-sequoia {
-      background: linear-gradient(160deg, #38bdf8 0%, #0284c7 38%, #1d4ed8 70%, #172554 100%);
-    }
-    .eye.wp-sequoia::before {
-      content: "";
-      position: absolute;
-      width: 140%; height: 70%;
-      left: -20%; bottom: -15%;
-      background: linear-gradient(180deg, rgba(125, 211, 252, 0.45), rgba(30, 58, 138, 0.9));
-      border-radius: 50% 50% 0 0;
-      transform: rotate(-8deg);
-      pointer-events: none;
-    }
-
-    #vr-container.split .eye {
-      border-right: 3px solid #000;
-    }
-    #vr-container.split .eye:last-child {
-      border-right: none;
-    }
-
-    .world {
-      width: 100%; height: 100%;
-      position: absolute;
-      transform-style: preserve-3d;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.08s ease-out;
-    }
-
-    /* Верхняя панель: статус джойстика, Wi-Fi, заряд и время */
-    .menubar {
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 28px;
-      background: rgba(15, 23, 42, 0.5);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 16px;
-      font-size: 12px;
-      font-weight: 500;
-      z-index: 20;
-    }
-    .menu-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .pad-badge {
-      background: rgba(255, 255, 255, 0.14);
-      padding: 2px 8px;
-      border-radius: 6px;
-      font-size: 11px;
-      color: #e2e8f0;
-    }
-    .pad-badge.connected {
-      background: rgba(34, 197, 94, 0.28);
-      color: #4ade80;
-    }
-
-    /* Виджеты рабочего стола */
-    .desktop-widgets {
-      position: absolute;
-      top: 40px;
-      left: 18px;
-      display: flex;
-      gap: 10px;
-      z-index: 5;
-    }
-    .widget {
-      width: 92px;
-      height: 92px;
-      border-radius: 18px;
-      padding: 10px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-    }
-    .widget-cal {
-      background: rgba(255, 255, 255, 0.94);
-      color: #0f172a;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body, html { width: 100%; height: 100%; background: #02040a; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; color: #fff; overflow: hidden; touch-action: none; }
+    #vr-container { display: flex; width: 100vw; height: 100vh; background: #000; }
+    .eye { flex: 1; height: 100%; position: relative; overflow: hidden; perspective: 950px; background-size: cover; background-position: center; transition: background 0.4s ease; }
+    .eye.wp-sequoia { background: linear-gradient(160deg, #38bdf8 0%, #0284c7 38%, #1d4ed8 70%, #172554 100%); }
+    .eye.wp-sequoia::before { content: ""; position: absolute; width: 150%; height: 72%; left: -25%; bottom: -16%; background: linear-gradient(180deg, rgba(125, 211, 252, 0.42), rgba(30, 58, 138, 0.92)); border-radius: 50% 50% 0 0; transform: rotate(-7deg); pointer-events: none; }
+    .eye.wp-default { background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 75%, #02040a 100%); }
+    .eye.wp-vr-grid { background: linear-gradient(180deg, #050814 0%, #0f172a 48%, #1e1b4b 52%, #090d16 100%); }
+    .eye.wp-vr-grid::before { content: ""; position: absolute; left: -50%; right: -50%; bottom: -20%; height: 65%; background-image: linear-gradient(to right, rgba(56, 189, 248, 0.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(56, 189, 248, 0.35) 1px, transparent 1px); background-size: 46px 46px; transform: perspective(320px) rotateX(68deg); transform-origin: top center; pointer-events: none; }
+    .eye.wp-vr-space { background: radial-gradient(circle at 25% 30%, rgba(139, 92, 246, 0.45) 0%, transparent 45%), radial-gradient(circle at 75% 65%, rgba(14, 165, 233, 0.4) 0%, transparent 50%), #030712; }
+    #vr-container.split .eye { border-right: 3px solid #000; }
+    #vr-container.split .eye:last-child { border-right: none; }
+    .world { width: 100%; height: 100%; position: absolute; transform-style: preserve-3d; display: flex; flex-direction: column; align-items: center; justify-content: center; will-change: transform; }
+    .menubar { position: absolute; top: 0; left: 0; right: 0; height: 28px; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(18px); border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; font-size: 12px; font-weight: 500; z-index: 20; }
+    .menu-right { display: flex; align-items: center; gap: 10px; }
+    .pad-badge { background: rgba(255, 255, 255, 0.16); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: #f8fafc; }
+    .pad-badge.connected { background: rgba(34, 197, 94, 0.3); color: #4ade80; }
+    .desktop-widgets { position: absolute; top: 38px; left: 16px; display: flex; gap: 10px; z-index: 5; }
+    .widget { width: 88px; height: 88px; border-radius: 18px; padding: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.28); display: flex; flex-direction: column; justify-content: space-between; }
+    .widget-cal { background: rgba(255, 255, 255, 0.94); color: #0f172a; }
     .cal-month { font-size: 10px; font-weight: 700; color: #ef4444; text-transform: uppercase; }
-    .cal-day { font-size: 30px; font-weight: 300; line-height: 1; }
+    .cal-day { font-size: 28px; font-weight: 300; line-height: 1; }
     .cal-sub { font-size: 10px; color: #64748b; }
-
-    .widget-weather {
-      background: linear-gradient(180deg, rgba(37, 99, 235, 0.85), rgba(59, 130, 246, 0.75));
-      color: #fff;
-    }
+    .widget-weather { background: linear-gradient(180deg, rgba(37, 99, 235, 0.85), rgba(59, 130, 246, 0.75)); color: #fff; }
     .w-city { font-size: 11px; font-weight: 600; }
-    .w-temp { font-size: 28px; font-weight: 300; line-height: 1; }
+    .w-temp { font-size: 26px; font-weight: 300; line-height: 1; }
     .w-desc { font-size: 10px; opacity: 0.95; }
-
-    /* Окно приложения внутри VR */
-    .window {
-      width: 88%;
-      max-width: 660px;
-      height: 72%;
-      max-height: 430px;
-      background: rgba(248, 250, 252, 0.97);
-      color: #0f172a;
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid rgba(255, 255, 255, 0.7);
-      border-radius: 16px;
-      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.65);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      z-index: 30;
-      transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-
-    /* Развернутое на весь VR-экран (Зеленая кнопка) */
-    .window.maximized {
-      width: 97%;
-      max-width: none;
-      height: calc(100% - 96px);
-      max-height: none;
-      border-radius: 14px;
-    }
-
-    /* Свернутое в полоску над Dock (Желтая кнопка) */
-    .window.minimized {
-      width: 340px;
-      height: 44px;
-      transform: translateY(31vh);
-      border-radius: 14px;
-    }
-    .window.minimized .win-body {
-      display: none;
-    }
-
-    /* Закрытое окно (Красная кнопка) */
-    .window.hidden {
-      opacity: 0;
-      pointer-events: none;
-      transform: scale(0.85);
-    }
-
-    .win-header {
-      height: 42px;
-      background: rgba(226, 232, 240, 0.98);
-      border-bottom: 1px solid rgba(0, 0, 0, 0.1);
-      display: flex;
-      align-items: center;
-      padding: 0 12px;
-      gap: 6px;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 35;
-    }
-
-    /* Увеличенная невидимая зона захвата вокруг каждой кнопки светофора для легкого прицеливания в VR */
-    .traffic-hit {
-      width: 28px;
-      height: 28px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 8px;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .traffic-hit:hover, .traffic-hit.focus-hover {
-      background: rgba(15, 23, 42, 0.12);
-    }
-
-    .dot {
-      width: 16px; height: 16px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 800;
-      color: rgba(0,0,0,0.7);
-      pointer-events: none;
-    }
+    .window { width: 88%; max-width: 640px; height: 70%; max-height: 410px; background: rgba(248, 250, 252, 0.96); color: #0f172a; backdrop-filter: blur(22px); border: 1px solid rgba(255, 255, 255, 0.75); border-radius: 16px; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; overflow: hidden; z-index: 30; transition: width 0.22s, height 0.22s, opacity 0.2s; }
+    .window.maximized { width: 96%; max-width: none; height: calc(100% - 92px); max-height: none; border-radius: 14px; }
+    .window.minimized { width: 320px; height: 40px; transform: translateY(31vh); }
+    .window.minimized .win-body { display: none; }
+    .window.hidden { opacity: 0; pointer-events: none; transform: scale(0.88); }
+    .win-header { height: 38px; background: rgba(226, 232, 240, 0.98); border-bottom: 1px solid rgba(0, 0, 0, 0.1); display: flex; align-items: center; padding: 0 12px; gap: 6px; flex-shrink: 0; }
+    .traffic-hit { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; }
+    .dot { width: 15px; height: 15px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 800; color: rgba(0,0,0,0.75); pointer-events: none; }
     .dot.red { background: #ff5f56; border: 0.5px solid #e0443e; }
     .dot.yellow { background: #ffbd2e; border: 0.5px solid #dea123; }
     .dot.green { background: #27c93f; border: 0.5px solid #1aab29; }
-
-    .win-title {
-      margin-left: 6px;
-      font-size: 14px;
-      color: #1e293b;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      flex: 1;
-    }
-    .win-body {
-      flex: 1;
-      padding: 14px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    /* Внутренний браузер Safari */
-    .safari-toolbar {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .safari-search-box {
-      flex: 1;
-      background: #fff;
-      border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 7px 12px;
-      font-size: 13px;
-      color: #0f172a;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      overflow: hidden;
-      cursor: pointer;
-    }
-    .safari-query-text {
-      flex: 1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .btn-small {
-      background: #0284c7;
-      color: #fff;
-      border: none;
-      padding: 7px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .btn-small.gray { background: #475569; }
-    .btn-small.green { background: #059669; }
-    .btn-small.purple { background: #7c3aed; }
-
-    .safari-content {
-      flex: 1;
-      background: #fff;
-      border-radius: 10px;
-      border: 1px solid #cbd5e1;
-      overflow-y: auto;
-      position: relative;
-      display: flex;
-      flex-direction: column;
-    }
-    .safari-frame {
-      width: 100%;
-      height: 100%;
-      border: none;
-      flex: 1;
-    }
-
-    .google-home {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-      gap: 12px;
-      text-align: center;
-    }
-    .google-logo {
-      font-size: 30px;
-      font-weight: 700;
-      letter-spacing: -1px;
-    }
-    .g-b { color: #4285F4; }
-    .g-r { color: #EA4335; }
-    .g-y { color: #FBBC05; }
-    .g-g { color: #34A853; }
-
-    .google-fake-input {
-      width: 88%;
-      max-width: 400px;
-      padding: 9px 16px;
-      border-radius: 20px;
-      border: 1px solid #dfe1e5;
-      box-shadow: 0 2px 6px rgba(32,33,36,0.12);
-      font-size: 13px;
-      color: #334155;
-      cursor: pointer;
-      text-align: left;
-    }
-    .quick-tags {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: center;
-    }
-    .q-tag {
-      background: #f1f5f9;
-      color: #1e293b;
-      padding: 6px 12px;
-      border-radius: 14px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    /* Полноценная двуязычная клавиатура с крупным шрифтом */
-    .vr-keyboard {
-      background: #1e293b;
-      padding: 7px;
-      border-radius: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      flex-shrink: 0;
-    }
-    .vr-keyboard.hidden { display: none; }
-    .kb-row {
-      display: flex;
-      justify-content: center;
-      gap: 4px;
-    }
-    .kb-key {
-      background: #475569;
-      color: #fff;
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      min-width: 26px;
-      text-align: center;
-    }
-    .kb-key:hover, .kb-key.focus-hover { background: #38bdf8; color: #0f172a; }
-    .kb-key.spec { background: #334155; min-width: 48px; }
-    .kb-key.space { background: #64748b; min-width: 120px; }
-    .kb-key.go { background: #0284c7; min-width: 68px; }
-
-    /* Сетка приложений с крупным читаемым шрифтом для VR */
-    .apps-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      text-align: center;
-      overflow-y: auto;
-      padding: 4px;
-    }
-    .window.maximized .apps-grid {
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-    }
-    .app-item {
-      background: #ffffff;
-      padding: 14px 8px;
-      border-radius: 14px;
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: 700;
-      color: #0f172a;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      box-shadow: 0 3px 8px rgba(0,0,0,0.08);
-      border: 1px solid #cbd5e1;
-    }
-    .window.maximized .app-item {
-      padding: 18px 10px;
-      font-size: 16px;
-    }
-    .app-emoji {
-      font-size: 32px;
-      line-height: 1.1;
-    }
-    .window.maximized .app-emoji {
-      font-size: 40px;
-    }
-    .app-badge-ios {
-      font-size: 10px;
-      font-weight: 700;
-      background: #e0f2fe;
-      color: #0284c7;
-      padding: 2px 8px;
-      border-radius: 6px;
-    }
-
-    /* Настройки фона с крупным текстом */
-    .wp-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      overflow-y: auto;
-    }
-    .wp-option {
-      height: 76px;
-      border-radius: 14px;
-      display: flex;
-      align-items: flex-end;
-      padding: 10px 12px;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      border: 2px solid rgba(0,0,0,0.15);
-      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
-    }
-    .window.maximized .wp-option {
-      height: 110px;
-      font-size: 16px;
-    }
-
-    /* Прозрачный стеклянный Dock */
-    .dock {
-      position: absolute;
-      bottom: 10px;
-      height: 56px;
-      padding: 0 14px;
-      background: rgba(255, 255, 255, 0.22);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      border-radius: 18px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-      z-index: 25;
-    }
-    .dock-icon {
-      width: 40px; height: 40px;
-      border-radius: 11px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
-      transition: transform 0.15s;
-      overflow: hidden;
-    }
-    .dock-icon:hover, .dock-icon.focus-hover { transform: scale(1.18) translateY(-4px); }
-    .dock-sep {
-      width: 1px;
-      height: 30px;
-      background: rgba(255, 255, 255, 0.35);
-    }
-    .ic-apps { background: linear-gradient(180deg, #a855f7, #6d28d9); font-size: 20px; }
-    .ic-settings { background: linear-gradient(180deg, #94a3b8, #475569); font-size: 20px; }
-    .ic-vr { background: linear-gradient(180deg, #10b981, #059669); font-size: 20px; }
-
-    /* Прицел в центре экрана */
-    .reticle {
-      position: absolute;
-      top: 50%; left: 50%;
-      width: 14px; height: 14px;
-      margin: -7px 0 0 -7px;
-      border: 2px solid rgba(255, 255, 255, 0.85);
-      box-shadow: 0 0 4px rgba(0,0,0,0.8);
-      border-radius: 50%;
-      pointer-events: none;
-      z-index: 50;
-      transition: transform 0.12s, border-color 0.12s, background 0.12s;
-    }
-    .reticle.targeted {
-      transform: scale(1.3);
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.3);
-    }
-    .reticle.clicking {
-      transform: scale(0.7);
-      border-color: #22c55e;
-      background: rgba(34, 197, 94, 0.7);
-    }
-
-    .focus-hover {
-      outline: 2.5px solid #38bdf8 !important;
-      outline-offset: 2px;
-    }
-
-    #controls {
-      position: fixed;
-      top: 34px; right: 12px;
-      z-index: 100;
-      display: flex;
-      gap: 6px;
-    }
-    .ctrl-btn {
-      background: rgba(15, 23, 42, 0.75);
-      backdrop-filter: blur(10px);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 11px;
-      cursor: pointer;
-    }
+    .win-title { margin-left: 6px; font-size: 13px; color: #1e293b; font-weight: 700; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .win-body { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .safari-toolbar { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .safari-search-box { flex: 1; background: #fff; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 6px 10px; font-size: 12px; color: #0f172a; display: flex; align-items: center; gap: 6px; overflow: hidden; cursor: pointer; }
+    .safari-query-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .btn-small { background: #0284c7; color: #fff; border: none; padding: 6px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .btn-small.gray { background: #475569; } .btn-small.green { background: #059669; } .btn-small.purple { background: #7c3aed; } .btn-small.red { background: #e11d48; }
+    .safari-content { flex: 1; background: #fff; border-radius: 10px; border: 1px solid #cbd5e1; overflow: hidden; position: relative; display: flex; flex-direction: column; min-height: 140px; }
+    .safari-frame { width: 100%; height: 100%; border: none; flex: 1; }
+    .google-home { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; gap: 10px; text-align: center; }
+    .google-logo { font-size: 28px; font-weight: 700; letter-spacing: -1px; }
+    .g-b { color: #4285F4; } .g-r { color: #EA4335; } .g-y { color: #FBBC05; } .g-g { color: #34A853; }
+    .google-fake-input { width: 88%; max-width: 390px; padding: 8px 14px; border-radius: 20px; border: 1px solid #dfe1e5; box-shadow: 0 2px 6px rgba(32,33,36,0.12); font-size: 12px; color: #334155; cursor: pointer; text-align: left; }
+    .quick-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .q-tag { background: #f1f5f9; color: #1e293b; padding: 5px 11px; border-radius: 14px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .vr-floating-kb { position: absolute; bottom: 66px; left: 50%; transform: translateX(-50%); width: 94%; max-width: 560px; background: rgba(15, 23, 42, 0.96); backdrop-filter: blur(22px); border: 1.5px solid rgba(56, 189, 248, 0.7); box-shadow: 0 20px 50px rgba(0,0,0,0.95); padding: 8px; border-radius: 14px; display: flex; flex-direction: column; gap: 5px; z-index: 48; }
+    .vr-floating-kb.hidden { display: none; }
+    .kb-preview-bar { display: flex; align-items: center; gap: 6px; background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 5px 10px; font-size: 12px; color: #38bdf8; }
+    .kb-preview-text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+    .kb-row { display: flex; justify-content: center; gap: 4px; }
+    .kb-key { background: #334155; color: #fff; border-radius: 7px; padding: 7px 0; font-size: 13px; font-weight: 700; cursor: pointer; flex: 1; text-align: center; border: 1px solid rgba(255,255,255,0.08); }
+    .kb-key.spec { background: #1e293b; flex: 1.4; font-size: 11px; }
+    .kb-key.space { background: #475569; flex: 3.2; font-size: 12px; }
+    .kb-key.go { background: #0284c7; flex: 2; font-size: 12px; }
+    .kb-key.close-kb { background: #be123c; flex: 0; padding: 3px 8px; font-size: 12px; }
+    .apps-tabs { display: flex; gap: 6px; flex-shrink: 0; }
+    .apps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+    .app-item { background: #fff; padding: 12px 6px; border-radius: 13px; cursor: pointer; font-size: 13px; font-weight: 700; color: #0f172a; display: flex; flex-direction: column; align-items: center; gap: 5px; box-shadow: 0 3px 8px rgba(0,0,0,0.07); border: 1px solid #cbd5e1; }
+    .app-emoji { font-size: 28px; line-height: 1.1; }
+    .app-badge-ios { font-size: 9px; font-weight: 700; background: #e0f2fe; color: #0284c7; padding: 2px 7px; border-radius: 6px; }
+    .app-badge-ios.added { background: #dcfce7; color: #15803d; }
+    .wp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .wp-option { height: 58px; border-radius: 12px; display: flex; align-items: flex-end; padding: 8px 10px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; border: 2px solid rgba(0,0,0,0.15); text-shadow: 0 1px 4px rgba(0,0,0,0.9); }
+    .dock { position: absolute; bottom: 10px; height: 54px; padding: 0 14px; background: rgba(255, 255, 255, 0.24); backdrop-filter: blur(22px); border: 1px solid rgba(255, 255, 255, 0.38); border-radius: 18px; display: flex; align-items: center; gap: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); z-index: 25; }
+    .dock-icon { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.22); overflow: hidden; font-size: 19px; }
+    .dock-sep { width: 1px; height: 28px; background: rgba(255, 255, 255, 0.38); }
+    .ic-apps { background: linear-gradient(180deg, #a855f7, #6d28d9); }
+    .ic-cinema { background: linear-gradient(180deg, #f43f5e, #be123c); }
+    .ic-settings { background: linear-gradient(180deg, #94a3b8, #475569); }
+    .ic-vr { background: linear-gradient(180deg, #10b981, #059669); }
+    .reticle { position: absolute; top: 50%; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid rgba(255, 255, 255, 0.88); box-shadow: 0 0 4px rgba(0,0,0,0.8); border-radius: 50%; pointer-events: none; z-index: 60; transition: transform 0.1s; }
+    .reticle.targeted { transform: scale(1.3); border-color: #38bdf8; background: rgba(56, 189, 248, 0.3); }
+    .reticle.clicking { transform: scale(0.7); border-color: #22c55e; background: rgba(34, 197, 94, 0.75); }
+    .focus-hover, .pad-focus { outline: 2.5px solid #38bdf8 !important; outline-offset: 2px; box-shadow: 0 0 12px rgba(56, 189, 248, 0.75) !important; }
+    #controls { position: fixed; top: 32px; right: 12px; z-index: 100; display: flex; gap: 6px; }
+    .ctrl-btn { background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(10px); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); padding: 6px 10px; border-radius: 8px; font-size: 11px; cursor: pointer; }
+    .real-cinema { position: fixed; inset: 0; width: 100vw; height: 100vh; background: #020308; z-index: 99999; display: none; align-items: center; justify-content: center; perspective: 520px; overflow: hidden; }
+    .real-cinema.active { display: flex; }
+    .real-cinema.full-immersion { perspective: none; background: #000; }
+    .cinema-3d-hall { width: 100%; height: 100%; position: relative; display: flex; align-items: center; justify-content: center; transform-style: preserve-3d; transform: translateZ(180px); will-change: transform; }
+    .hall-ceiling { position: absolute; top: -42%; left: -35%; right: -35%; height: 52%; background: repeating-linear-gradient(0deg, rgba(56, 189, 248, 0.14) 0px, rgba(56, 189, 248, 0.14) 2px, transparent 2px, transparent 55px), linear-gradient(180deg, #03050a 0%, #0f172a 70%, #1e293b 100%); transform: rotateX(-78deg) translateZ(-40px); transform-origin: center bottom; border-bottom: 2px solid rgba(56, 189, 248, 0.45); pointer-events: none; z-index: 1; }
+    .hall-wall-l, .hall-wall-r { position: absolute; top: -25%; bottom: -25%; width: 55%; background: repeating-linear-gradient(90deg, rgba(244, 63, 94, 0.3) 0px, rgba(244, 63, 94, 0.3) 4px, transparent 4px, transparent 48px), linear-gradient(180deg, #090d16 0%, #1e1b4b 50%, #05070f 100%); border-top: 3px solid rgba(56, 189, 248, 0.6); border-bottom: 3px solid rgba(244, 63, 94, 0.7); pointer-events: none; }
+    .hall-wall-l { left: -38%; transform: rotateY(76deg) translateZ(160px); transform-origin: right center; }
+    .hall-wall-r { right: -38%; transform: rotateY(-76deg) translateZ(160px); transform-origin: left center; }
+    .hall-floor { position: absolute; bottom: -42%; left: -35%; right: -35%; height: 52%; background: linear-gradient(90deg, transparent 22%, rgba(244, 63, 94, 0.85) 23%, transparent 24%, transparent 76%, rgba(244, 63, 94, 0.85) 77%, transparent 78%), repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0px, rgba(255,255,255,0.05) 2px, transparent 2px, transparent 36px), radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.22) 0%, #040207 75%); transform: rotateX(78deg) translateZ(-40px); transform-origin: center top; pointer-events: none; z-index: 1; }
+    .hall-screen-wrap { width: 78%; max-width: 740px; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; border-left: 14px solid #881337; border-right: 14px solid #881337; border-top: 8px solid #1e293b; border-bottom: 10px solid #0f172a; box-shadow: 0 0 110px rgba(56, 189, 248, 0.35), 0 30px 90px rgba(0, 0, 0, 0.98); overflow: hidden; position: relative; z-index: 10; transform: translateZ(-80px); margin-bottom: 6%; }
+    .real-cinema.full-immersion .hall-ceiling, .real-cinema.full-immersion .hall-wall-l, .real-cinema.full-immersion .hall-wall-r, .real-cinema.full-immersion .hall-floor, .real-cinema.full-immersion .hall-seats { display: none !important; }
+    .real-cinema.full-immersion .cinema-3d-hall { transform: none !important; }
+    .real-cinema.full-immersion .hall-screen-wrap { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; aspect-ratio: auto; border: none; border-radius: 0; box-shadow: none; margin: 0; transform: none !important; }
+    .hall-screen-wrap video, .hall-screen-wrap iframe { width: 100%; height: 100%; border: none; display: block; object-fit: cover; background: #000; }
+    .real-cinema.full-immersion.is-360 .hall-screen-wrap video { width: 220%; height: 180%; max-width: none; position: absolute; left: -60%; top: -40%; will-change: transform; }
+    .real-cinema.full-immersion.is-sbs .hall-screen-wrap video { width: 200%; height: 100%; max-width: none; position: absolute; left: 0; top: 0; }
+    .eye:nth-child(2) .real-cinema.full-immersion.is-sbs .hall-screen-wrap video { left: -100%; }
+    .hall-seats { position: absolute; bottom: -4%; left: 0; right: 0; height: 20%; display: flex; justify-content: center; align-items: flex-end; gap: 14px; z-index: 12; pointer-events: none; transform: translateZ(20px); }
+    .seat-3d { width: 22%; max-width: 170px; height: 80%; background: linear-gradient(180deg, #be123c 0%, #881337 55%, #4c0519 100%); border-top: 5px solid #fb7185; border-left: 7px solid #881337; border-right: 7px solid #881337; border-radius: 20px 20px 0 0; }
+    .cinema-hud { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(8px); padding: 5px 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.18); z-index: 100000; }
+    .real-cinema.full-immersion .cinema-hud .hide-in-full { display: none !important; }
+    body.cinema-open #controls, body.cinema-open .menubar, body.cinema-open .desktop-widgets, body.cinema-open .dock, body.cinema-open .app-window { display: none !important; }
+    .yt-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .yt-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 11px; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; }
+    .yt-thumb { height: 60px; position: relative; display: flex; align-items: center; justify-content: center; font-size: 26px; color: #fff; }
+    .yt-badge { position: absolute; top: 5px; left: 5px; background: rgba(0,0,0,0.78); color: #fff; font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 5px; }
+    .yt-info { padding: 6px 8px; }
+    .yt-title { font-size: 11px; font-weight: 700; color: #0f172a; }
+    .yt-meta { font-size: 9px; color: #64748b; }
   </style>
 </head>
 <body>
@@ -591,9 +131,8 @@
 
 <div id="vr-container"></div>
 
-<!-- SVG Иконка настоящего Safari -->
 <template id="safari-svg-tpl">
-  <svg viewBox="0 0 100 100" width="40" height="40">
+  <svg viewBox="0 0 100 100" width="38" height="38">
     <rect width="100" height="100" rx="22" fill="#ffffff"/>
     <defs>
       <linearGradient id="safGrad" x1="0" y1="0" x2="0" y2="1">
@@ -617,15 +156,14 @@
     <div class="menu-right">
       <span>Wi-Fi</span>
       <span class="bat-status">100%</span>
-      <span class="clock">16:25</span>
+      <span class="clock">17:04</span>
     </div>
   </div>
 
-  <!-- Виджеты рабочего стола -->
   <div class="desktop-widgets">
     <div class="widget widget-cal">
-      <div class="cal-month">Суббота</div>
-      <div class="cal-day">19</div>
+      <div class="cal-month" id="w-month">Суббота</div>
+      <div class="cal-day" id="w-day">19</div>
       <div class="cal-sub">VR macOS</div>
     </div>
     <div class="widget widget-weather">
@@ -635,28 +173,43 @@
     </div>
   </div>
 
-  <!-- Окно приложения с увеличенными зонами нажатия светофора -->
   <div class="window app-window hidden">
     <div class="win-header">
-      <div class="traffic-hit clickable" data-action="win-close" title="Закрыть">
-        <div class="dot red">✕</div>
-      </div>
-      <div class="traffic-hit clickable" data-action="win-minimize" title="Сложить / Развернуть">
-        <div class="dot yellow">–</div>
-      </div>
-      <div class="traffic-hit clickable" data-action="win-maximize" title="Расширить на весь экран">
-        <div class="dot green">⤢</div>
-      </div>
+      <div class="traffic-hit clickable" data-action="win-close"><div class="dot red">✕</div></div>
+      <div class="traffic-hit clickable" data-action="win-minimize"><div class="dot yellow">–</div></div>
+      <div class="traffic-hit clickable" data-action="win-maximize"><div class="dot green">⤢</div></div>
       <span class="win-title">Safari</span>
     </div>
     <div class="win-body"></div>
   </div>
 
-  <!-- Прозрачный Dock -->
+  <div class="vr-floating-kb hidden"></div>
+
+  <div class="real-cinema">
+    <div class="cinema-3d-hall">
+      <div class="hall-ceiling"></div>
+      <div class="hall-wall-l"></div>
+      <div class="hall-wall-r"></div>
+      <div class="hall-screen-wrap"></div>
+      <div class="hall-floor"></div>
+      <div class="hall-seats">
+        <div class="seat-3d"></div>
+        <div class="seat-3d"></div>
+        <div class="seat-3d"></div>
+      </div>
+    </div>
+    <div class="cinema-hud">
+      <button class="btn-small hide-in-full clickable" data-action="cin-playpause">⏯ Пауза</button>
+      <button class="btn-small purple hide-in-full clickable" data-action="cin-mode">🌐 3D Зал / 100% 360° / 3D SBS</button>
+      <button class="btn-small red clickable" data-action="cin-exit">✕ Выйти</button>
+    </div>
+  </div>
+
   <div class="dock">
     <div class="dock-icon safari-slot clickable" data-action="open-safari" title="Safari"></div>
-    <div class="dock-icon ic-apps clickable" data-action="open-apps" title="Приложения (iPhone + VR)">🚀</div>
-    <div class="dock-icon ic-settings clickable" data-action="open-settings" title="Настройки фона">⚙️</div>
+    <div class="dock-icon ic-apps clickable" data-action="open-apps" title="Приложения iPhone">🚀</div>
+    <div class="dock-icon ic-cinema clickable" data-action="open-cinema" title="3D Кинотеатр">🎬</div>
+    <div class="dock-icon ic-settings clickable" data-action="open-settings" title="Настройки">⚙️</div>
     <div class="dock-sep"></div>
     <div class="dock-icon ic-vr clickable" data-action="mode" title="Режим очков VR">👓</div>
   </div>
@@ -667,42 +220,73 @@
   const template = document.getElementById('os-template');
   const safariSvgTpl = document.getElementById('safari-svg-tpl');
 
-  let isSplit = false;
-  let currentWp = 'wp-default';
-  let searchQuery = '';
-  let kbLang = 'RU';
-  let kbVisible = false;
-  let gamepadConnected = false;
+  const fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = 'video/*';
+  fileInput.style.display = 'none';
+  document.body.appendChild(fileInput);
 
-  // Состояние окна: 'normal', 'maximized', 'minimized', 'hidden'
-  let windowState = 'hidden';
+  let isSplit = false, currentWp = 'wp-sequoia', windowState = 'hidden', currentApp = 'safari', ipdOffset = 0;
+  let kbVisible = false, kbLang = 'RU', kbTarget = 'safari';
+  let inputBuffers = { safari: '', 'cinema-url': '', 'ios-custom': '' };
+  let currentBrowserUrl = '';
 
-  let userApps = JSON.parse(localStorage.getItem('vr_ios_apps') || '[]');
-  let customAppName = '';
+  let rotX = 0, rotY = 0, baseAlpha = null, baseBeta = null, baseGamma = null, rawAlpha = 0, rawBeta = 0, rawGamma = 0;
+  let gamepadConnected = false, gazeTarget = null, padFocusIndex = -1, lastStickMove = 0;
+  let cinemaType = 'none', cinemaSrc = '', cinemaViewMode = 'hall';
+
+  const vidBase = 'https://' + 'https://googleapis.com' + '/gtv-videos-bucket/sample/';
+  const demoVideos = [
+    { title: '🎬 Экшн-фильм (В 3D-зале)', desc: 'Большой экран в 3D-зале', ic: '🔥', bg: 'linear-gradient(135deg,#dc2626,#991b1b)', type: 'video', url: vidBase + 'ForBiggerBlazes.mp4', viewMode: 'hall' },
+    { title: '🎢 Американские горки 360° VR', desc: '100% погружение • Крутите головой', ic: '🎢', bg: 'linear-gradient(135deg,#0284c7,#0369a1)', type: 'vr-coaster', url: 'coaster', viewMode: '360' },
+    { title: '🕶️ 3D Стерео-полёт (3D SBS)', desc: '100% 3D для VR-очков', ic: '👓', bg: 'linear-gradient(135deg,#7c3aed,#4c1d95)', type: 'vr-tunnel', url: 'tunnel', viewMode: 'sbs' },
+    { title: '📁 Свой фильм с iPhone / ПК', desc: 'Открыть видео из памяти', ic: '📂', bg: 'linear-gradient(135deg,#059669,#065f46)', type: 'pick-file', url: '', viewMode: 'hall' }
+  ];
+
+  const iosStoreCatalog = [
+    { name: 'YouTube', ic: '▶️', scheme: 'youtube://', web: 'https://youtube.com' },
+    { name: 'VK Видео', ic: '🎬', scheme: 'vk://', web: 'https://vkvideo.ru' },
+    { name: 'Rutube', ic: '📺', scheme: 'rutube://', web: 'https://rutube.ru' },
+    { name: 'Кинопоиск', ic: '🍿', scheme: 'kinopoisk://', web: 'https://kinopoisk.ru' },
+    { name: 'Telegram', ic: '✈️', scheme: 'tg://', web: 'https://telegram.org' },
+    { name: 'Яндекс Музыка', ic: '🎵', scheme: 'yandexmusic://', web: 'https://yandex.ru' },
+    { name: 'Яндекс Карты', ic: '🗺️', scheme: 'yandexmaps://', web: 'https://yandex.ru' },
+    { name: 'Safari', ic: '🧭', scheme: 'x-web-search://', web: '' },
+    { name: 'Команды', ic: '⚡', scheme: 'shortcuts://', web: '' },
+    { name: 'Фото', ic: '🖼️', scheme: 'photos-redirect://', web: '' },
+    { name: 'Настройки iOS', ic: '⚙️', scheme: 'App-Prefs://', web: '' },
+    { name: 'App Store', ic: '🛍️', scheme: 'itms-apps://', web: '' }
+  ];
+
+  let userApps = JSON.parse(localStorage.getItem('vr_ios_apps_v3') || '[]');
+  let appsTab = 'installed';
+
+  fileInput.onchange = (e) => {
+    const f = e.target.files.item(0);
+    if (f) openRealCinema('video', URL.createObjectURL(f), /360|vr|sbs|3d/i.test(f.name) ? '360' : 'hall');
+  };
 
   function renderEyes() {
+    gazeTarget = null; padFocusIndex = -1;
     container.innerHTML = '';
-    const count = isSplit ? 2 : 1;
     container.className = isSplit ? 'split' : '';
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < (isSplit ? 2 : 1); i++) {
       const eye = document.createElement('div');
       eye.className = `eye ${currentWp}`;
-
       const reticle = document.createElement('div');
       reticle.className = 'reticle';
-      eye.appendChild(reticle);
-
       const world = document.createElement('div');
       world.className = 'world';
       world.appendChild(template.content.cloneNode(true));
-      
       const slot = world.querySelector('.safari-slot');
       if (slot) slot.appendChild(safariSvgTpl.content.cloneNode(true));
-
-      eye.appendChild(world);
+      eye.append(reticle, world);
       container.appendChild(eye);
     }
     applyWindowState();
+    renderFloatingKeyboard();
+    if (cinemaType !== 'none') syncCinemaDOM();
+    if (windowState !== 'hidden') openApp(currentApp, true);
     bindEvents();
     updateClockAndBattery();
     updateGamepadBadge();
@@ -710,312 +294,254 @@
 
   function applyWindowState() {
     document.querySelectorAll('.app-window').forEach(w => {
-      w.classList.remove('hidden', 'maximized', 'minimized');
-      if (windowState === 'hidden') w.classList.add('hidden');
-      else if (windowState === 'maximized') w.classList.add('maximized');
-      else if (windowState === 'minimized') w.classList.add('minimized');
+      w.classList.toggle('hidden', windowState === 'hidden');
+      w.classList.toggle('maximized', windowState === 'maximized');
+      w.classList.toggle('minimized', windowState === 'minimized');
     });
   }
 
-  function buildKeyboardHTML(submitAction = 'inapp-search', submitLabel = 'Найти') {
-    const nums = ['1','2','3','4','5','6','7','8','9','0'];
+  function renderFloatingKeyboard() {
+    const nums = ['1','2','3','4','5','6','7','8','9','0','.'];
     const rows = kbLang === 'RU'
-      ? [
-          nums,
-          ['й','ц','у','к','е','н','г','ш','щ','з','х'],
-          ['ф','ы','в','а','п','р','о','л','д','ж','э'],
-          ['я','ч','с','м','и','т','ь','б','ю','.','⌫']
-        ]
-      : [
-          nums,
-          ['q','w','e','r','t','y','u','i','o','p'],
-          ['a','s','d','f','g','h','j','k','l',':'],
-          ['z','x','c','v','b','n','m','/','-','⌫']
-        ];
-
-    let html = `<div class="vr-keyboard ${kbVisible ? '' : 'hidden'}">`;
+      ? [nums, ['й','ц','у','к','е','н','г','ш','щ','з','х'], ['ф','ы','в','а','п','р','о','л','д','ж','э'], ['я','ч','с','м','и','т','ь','б','ю','/','⌫']]
+      : [nums, ['q','w','e','r','t','y','u','i','o','p','-'], ['a','s','d','f','g','h','j','k','l',':','_'], ['z','x','c','v','b','n','m','?','&','/','⌫']];
+    const labels = {
+      safari: { placeholder: 'Введите запрос или адрес...', go: 'Найти' },
+      'cinema-url': { placeholder: 'Ссылка на видео (.mp4)...', go: '🎬 В зал' },
+      'ios-custom': { placeholder: 'Имя приложения iPhone...', go: 'Добавить' }
+    };
+    const meta = labels[kbTarget] || labels.safari;
+    const val = inputBuffers[kbTarget] || '';
+    let html = `<div class="kb-preview-bar"><span>⌨️</span><div class="kb-preview-text">${val || meta.placeholder}</div><div class="kb-key close-kb clickable" data-action="kb-hide">✕</div></div>`;
     rows.forEach(r => {
-      html += '<div class="kb-row">';
-      r.forEach(k => {
-        if (k === '⌫') {
-          html += `<div class="kb-key spec clickable" data-action="kb-back">⌫</div>`;
-        } else {
-          html += `<div class="kb-key clickable" data-action="kb-char:${k}">${k}</div>`;
-        }
-      });
-      html += '</div>';
+      html += '<div class="kb-row">' + r.map(k => k === '⌫' ? `<div class="kb-key spec clickable" data-action="kb-back">⌫</div>` : `<div class="kb-key clickable" data-action="kb-char:${k}">${k}</div>`).join('') + '</div>';
     });
-    html += `<div class="kb-row">
-      <div class="kb-key spec clickable" data-action="kb-lang">${kbLang === 'RU' ? '🌐 EN' : '🌐 RU'}</div>
-      <div class="kb-key spec clickable" data-action="kb-clear">Очистить</div>
-      <div class="kb-key space clickable" data-action="kb-space">Пробел</div>
-      <div class="kb-key go clickable" data-action="${submitAction}">${submitLabel}</div>
-    </div></div>`;
-    return html;
-  }
-
-  function refreshKeyboardUI(submitAction = 'inapp-search', submitLabel = 'Найти') {
-    document.querySelectorAll('.vr-keyboard').forEach(oldKb => {
-      const temp = document.createElement('div');
-      temp.innerHTML = buildKeyboardHTML(submitAction, submitLabel);
-      oldKb.replaceWith(temp.firstElementChild);
+    html += `<div class="kb-row"><div class="kb-key spec clickable" data-action="kb-lang">${kbLang === 'RU' ? '🌐 EN' : '🌐 RU'}</div><div class="kb-key spec clickable" data-action="kb-https">https://</div><div class="kb-key space clickable" data-action="kb-space">Пробел</div><div class="kb-key spec clickable" data-action="kb-dotru">.ru</div><div class="kb-key spec clickable" data-action="kb-clear">Очистить</div><div class="kb-key go clickable" data-action="kb-submit">${meta.go}</div></div>`;
+    document.querySelectorAll('.vr-floating-kb').forEach(kb => {
+      kb.innerHTML = html;
+      kb.classList.toggle('hidden', !kbVisible);
     });
     bindEvents();
   }
 
-  function renderSearchHome() {
-    return `
-      <div class="google-home">
-        <div class="google-logo">
-          <span class="g-b">G</span><span class="g-r">o</span><span class="g-y">o</span><span class="g-b">g</span><span class="g-g">l</span><span class="g-r">e</span>
-        </div>
-        <div class="google-fake-input clickable" data-action="show-kb">
-          🔍 Введите любой запрос — поиск откроется внутри VR...
-        </div>
-        <div class="quick-tags">
-          <div class="q-tag clickable" data-action="quick-search:Игры для VR очков">Игры для VR очков</div>
-          <div class="q-tag clickable" data-action="quick-search:Новости технологий">Новости технологий</div>
-          <div class="q-tag clickable" data-action="quick-search:Фильмы 3D 360">Фильмы 3D 360</div>
-        </div>
-      </div>
-    `;
+  function showKeyboardFor(t) { kbTarget = t; kbVisible = true; renderFloatingKeyboard(); }
+  function hideKeyboard() { kbVisible = false; document.querySelectorAll('.vr-floating-kb').forEach(kb => kb.classList.add('hidden')); }
+
+  function normalizeUrlOrSearch(raw) {
+    const q = (raw || '').trim();
+    if (!q) return '';
+    if (/^https?:\/\//i.test(q)) return q;
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+/i.test(q) && !q.includes(' ')) return 'https://' + q;
+    return 'https://' + 'www.bing.com' + '/search?q=' + encodeURIComponent(q);
   }
 
-  function openApp(appName) {
-    if (windowState === 'hidden' || windowState === 'minimized') {
-      windowState = 'normal';
-    }
-    applyWindowState();
+  function loadUrlInSafari(raw) {
+    const url = normalizeUrlOrSearch(raw);
+    if (!url) return;
+    currentBrowserUrl = url;
+    hideKeyboard();
+    document.querySelectorAll('#query-display').forEach(el => el.textContent = url);
+    document.querySelectorAll('#safari-viewport').forEach(vp => {
+      vp.innerHTML = `<iframe class="safari-frame" src="${url}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+    });
+  }
 
+  function startBuiltinVrScene(wrap, sceneType, eyeIdx) {
+    wrap.innerHTML = '<canvas style="width:100%;height:100%;display:block;"></canvas>';
+    const canvas = wrap.querySelector('canvas');
+    const ctx = canvas.getContext('2d');
+    let t = 0;
+    function draw() {
+      if (!document.body.contains(canvas)) return;
+      if (canvas.width !== canvas.clientWidth || canvas.height !== canvas.clientHeight) {
+        canvas.width = canvas.clientWidth || 640;
+        canvas.height = canvas.clientHeight || 360;
+      }
+      const w = canvas.width, h = canvas.height;
+      const lookX = rotY * 5 + (eyeIdx === 0 ? -10 : 10);
+      const lookY = -rotX * 4;
+      t += 0.04;
+      ctx.fillStyle = '#030712';
+      ctx.fillRect(0, 0, w, h);
+      if (sceneType === 'vr-coaster') {
+        const sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, '#0284c7');
+        sky.addColorStop(0.55, '#38bdf8');
+        sky.addColorStop(0.56, '#065f46');
+        sky.addColorStop(1, '#022c22');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 28; i >= 1; i--) {
+          const z = i - (t % 1), sc = 1 / z;
+          const cx = Math.sin(t * 0.7 + z * 0.25) * 260 * sc + w / 2 + lookX;
+          const wy = Math.cos(t * 0.9 + z * 0.3) * 140 * sc + h * 0.62 + lookY;
+          const rw = 240 * sc;
+          ctx.strokeStyle = i % 2 === 0 ? '#f43f5e' : '#fbbf24';
+          ctx.lineWidth = Math.max(2, 8 * sc);
+          ctx.beginPath();
+          ctx.moveTo(cx - rw, wy);
+          ctx.lineTo(cx + rw, wy);
+          ctx.stroke();
+        }
+      } else {
+        for (let i = 24; i >= 1; i--) {
+          const z = i - (t * 1.4 % 1), r = (Math.min(w, h) * 0.95) / z;
+          const cx = w / 2 + Math.sin(t + z * 0.3) * 60 / z + lookX * (1 - 1 / z);
+          const cy = h / 2 + Math.cos(t * 0.8 + z * 0.3) * 40 / z + lookY * (1 - 1 / z);
+          ctx.strokeStyle = `hsla(${(t * 40 + i * 16) % 360},90%,60%,${Math.min(1, 1.5 / z)})`;
+          ctx.lineWidth = Math.max(1.5, 6 / z);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  function openRealCinema(type, src, mode = 'hall') {
+    cinemaType = type; cinemaSrc = src; cinemaViewMode = mode;
+    hideKeyboard(); syncCinemaDOM();
+  }
+
+  function syncCinemaDOM() {
+    const isActive = cinemaType !== 'none';
+    const isFull = (cinemaViewMode === '360' || cinemaViewMode === 'sbs');
+    document.body.classList.toggle('cinema-open', isActive);
+    document.querySelectorAll('.real-cinema').forEach((stage, eyeIdx) => {
+      stage.classList.toggle('active', isActive);
+      stage.classList.toggle('full-immersion', isFull);
+      stage.classList.toggle('is-360', cinemaViewMode === '360');
+      stage.classList.toggle('is-sbs', cinemaViewMode === 'sbs');
+      const wrap = stage.querySelector('.hall-screen-wrap');
+      if (!wrap) return;
+      if (!isActive) wrap.innerHTML = '';
+      else if (cinemaType.startsWith('vr-')) startBuiltinVrScene(wrap, cinemaType, eyeIdx);
+      else if (cinemaType === 'video') {
+        wrap.innerHTML = `<video src="${cinemaSrc}" playsinline webkit-playsinline autoplay controls loop ${eyeIdx > 0 ? 'muted' : ''}></video>`;
+        const v = wrap.querySelector('video');
+        if (v) { v.muted = eyeIdx > 0; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+      } else if (cinemaType === 'iframe') {
+        wrap.innerHTML = `<iframe src="${cinemaSrc}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+      }
+    });
+    applyTransform(); bindEvents();
+  }
+
+  function closeRealCinema() {
+    cinemaType = 'none'; cinemaSrc = '';
+    document.body.classList.remove('cinema-open');
+    document.querySelectorAll('.real-cinema').forEach(s => {
+      s.classList.remove('active', 'full-immersion', 'is-360', 'is-sbs');
+      const w = s.querySelector('.hall-screen-wrap');
+      if (w) w.innerHTML = '';
+    });
+    applyTransform();
+  }
+
+  function openApp(appName, skip = false) {
+
+    currentApp = appName;
+    if (!skip && (windowState === 'hidden' || windowState === 'minimized')) windowState = 'normal';
+    applyWindowState();
     const titles = document.querySelectorAll('.win-title');
     const bodies = document.querySelectorAll('.win-body');
 
     if (appName === 'safari') {
       titles.forEach(t => t.textContent = 'Safari');
       bodies.forEach(b => {
-        b.innerHTML = `
-          <div class="safari-toolbar">
-            <button class="btn-small gray clickable" data-action="safari-home">🏠</button>
-            <div class="safari-search-box clickable" data-action="show-kb">
-              <span>🔍</span>
-              <span class="safari-query-text" id="query-display">${searchQuery || 'Поиск в Google или адрес сайта...'}</span>
-            </div>
-            <button class="btn-small gray clickable" data-action="toggle-kb">⌨️</button>
-            <button class="btn-small clickable" data-action="inapp-search">Найти</button>
-          </div>
-          <div class="safari-content" id="safari-viewport">
-            ${renderSearchHome()}
-          </div>
-          ${buildKeyboardHTML('inapp-search', 'Найти')}
-        `;
+        const homeHtml = `<div class="google-home"><div class="google-logo"><span class="g-b">G</span><span class="g-r">o</span><span class="g-y">o</span><span class="g-b">g</span><span class="g-g">l</span><span class="g-r">e</span></div><div class="google-fake-input clickable" data-action="kb-open:safari">🔍 Введите запрос или адрес сайта...</div><div class="quick-tags"><div class="q-tag clickable" data-action="go-url:https://www.bing.com">🔎 Bing</div><div class="q-tag clickable" data-action="go-url:https://ru.wikipedia.org">📚 Википедия</div><div class="q-tag clickable" data-action="go-url:https://rutube.ru">📺 Rutube</div><div class="q-tag clickable" data-action="go-url:https://vkvideo.ru">🎬 VK Видео</div></div></div>`;
+        const frameHtml = `<iframe class="safari-frame" src="${currentBrowserUrl}" allow="autoplay; fullscreen" allowfullscreen></iframe>`;
+        b.innerHTML = `<div class="safari-toolbar"><button class="btn-small gray clickable" data-action="safari-home">🏠</button><div class="safari-search-box clickable" data-action="kb-open:safari"><span>🔍</span><span class="safari-query-text" id="query-display">${currentBrowserUrl || inputBuffers.safari || 'Поиск или адрес сайта...'}</span></div><button class="btn-small clickable" data-action="kb-open:safari">⌨️</button><button class="btn-small green clickable" data-action="safari-external">↗ Сайт</button><button class="btn-small red clickable" data-action="safari-to-cinema">🎬 В 3D Зал</button></div><div class="safari-content" id="safari-viewport">${currentBrowserUrl ? frameHtml : homeHtml}</div>`;
+      });
+    } else if (appName === 'cinema') {
+      titles.forEach(t => t.textContent = '3D Кинотеатр и 360° VR');
+      bodies.forEach(b => {
+        const cardsHtml = demoVideos.map((v, i) => `<div class="yt-card clickable" data-action="cinema-demo:${i}"><div class="yt-thumb" style="background:${v.bg};"><span>${v.ic}</span><div class="yt-badge">${v.viewMode === '360' ? '🌐 100% 360°' : v.viewMode === 'sbs' ? '👓 100% 3D' : '🎬 3D Зал'}</div></div><div class="yt-info"><div class="yt-title">${v.title}</div><div class="yt-meta">${v.desc}</div></div></div>`).join('');
+        b.innerHTML = `<div class="safari-toolbar"><div class="safari-search-box clickable" data-action="kb-open:cinema-url"><span>🌐</span><span class="safari-query-text">${inputBuffers['cinema-url'] || 'Ссылка на видео (.mp4)...'}</span></div><button class="btn-small red clickable" data-action="cinema-open-url">🎬 В 3D Зал</button><button class="btn-small purple clickable" data-action="cinema-pick-file">📁 Файл iPhone</button></div><div class="yt-grid">${cardsHtml}</div>`;
       });
     } else if (appName === 'apps') {
-      titles.forEach(t => t.textContent = 'Приложения (Нажмите 🟢 чтобы расширить)');
+      titles.forEach(t => t.textContent = 'Приложения iPhone');
       bodies.forEach(b => {
-        const customHtml = userApps.map((app, idx) => `
-          <div class="app-item clickable" data-action="run-ios-app:${idx}">
-            <div class="app-emoji">📱</div>
-            <span>${app.name}</span>
-            <span class="app-badge-ios">iPhone</span>
-          </div>
-        `).join('');
-
-        b.innerHTML = `
-          <div class="apps-grid">
-            <div class="app-item clickable" data-action="open-safari">
-              <div class="app-saf-icon"></div>
-              <span>Safari</span>
-            </div>
-            <div class="app-item clickable" data-action="run-scheme:shortcuts://">
-              <div class="app-emoji">⚡</div>
-              <span>Команды iOS</span>
-              <span class="app-badge-ios">iPhone</span>
-            </div>
-            <div class="app-item clickable" data-action="run-scheme:itms-apps://">
-              <div class="app-emoji">🛍️</div>
-              <span>App Store</span>
-              <span class="app-badge-ios">iPhone</span>
-            </div>
-            <div class="app-item clickable" data-action="run-scheme:youtube://">
-              <div class="app-emoji">▶️</div>
-              <span>YouTube</span>
-              <span class="app-badge-ios">iPhone</span>
-            </div>
-            <div class="app-item clickable" data-action="run-scheme:tg://">
-              <div class="app-emoji">✈️</div>
-              <span>Telegram</span>
-              <span class="app-badge-ios">iPhone</span>
-            </div>
-            ${customHtml}
-          </div>
-          <div style="margin-top:auto; display:flex; justify-content:space-between; align-items:center; padding-top:8px; border-top:1px solid #cbd5e1;">
-            <span style="font-size:12px; font-weight:600; color:#475569;">Перенос игр через «Команды»</span>
-            <button class="btn-small purple clickable" data-action="open-add-ios">➕ Добавить игру с iPhone</button>
-          </div>
-        `;
-        b.querySelectorAll('.app-saf-icon').forEach(el => {
-          el.appendChild(safariSvgTpl.content.cloneNode(true));
-        });
-      });
-    } else if (appName === 'add-ios') {
-      kbVisible = true;
-      kbLang = 'RU';
-      titles.forEach(t => t.textContent = 'Перенос игры с iPhone в VR');
-      bodies.forEach(b => {
-        b.innerHTML = `
-          <div style="font-size:13px; color:#1e293b; line-height:1.4;">
-            Создайте в приложении <b>«Команды»</b> на iPhone команду «Открыть приложение» для вашей игры и введите её точное название:
-          </div>
-          <div style="display:flex; gap:8px; align-items:center;">
-            <div class="safari-search-box clickable" style="border-color:#0284c7;">
-              <span>Название: <b>${customAppName || '...'}</b></span>
-            </div>
-            <button class="btn-small green clickable" data-action="save-ios-app">Сохранить</button>
-          </div>
-          ${buildKeyboardHTML('save-ios-app', 'Сохранить')}
-        `;
+        let gridHtml = '';
+        if (appsTab === 'installed') {
+          const all = [...iosStoreCatalog.slice(0, 6), ...userApps.map(u => ({ name: u.name, ic: '📱', scheme: u.scheme, web: u.web || '', custom: true }))];
+          gridHtml = all.map(app => `<div class="app-item clickable" data-action="launch-ios:${encodeURIComponent(app.scheme)}|${encodeURIComponent(app.web || '')}"><div class="app-emoji">${app.ic}</div><div>${app.name}</div><div class="app-badge-ios">${app.custom ? 'Перенесено' : 'iPhone'}</div></div>`).join('') + `<div class="app-item clickable" data-action="apps-tab:store" style="background:#eff6ff;border-color:#38bdf8;"><div class="app-emoji">📥</div><div>Скачать / Перенести</div><div class="app-badge-ios">Из списка iOS</div></div>`;
+        } else {
+          gridHtml = iosStoreCatalog.map((app, i) => {
+            const ok = userApps.some(u => u.name === app.name);
+            return `<div class="app-item clickable" data-action="install-from-list:${i}"><div class="app-emoji">${app.ic}</div><div>${app.name}</div><div class="app-badge-ios ${ok ? 'added' : ''}">${ok ? '✓ Добавлено' : '+ Перенести'}</div></div>`;
+          }).join('');
+        }
+        b.innerHTML = `<div class="apps-tabs"><button class="btn-small ${appsTab === 'installed' ? '' : 'gray'} clickable" data-action="apps-tab:installed">📱 Мои приложения</button><button class="btn-small ${appsTab === 'store' ? '' : 'gray'} clickable" data-action="apps-tab:store">📥 Список приложений iPhone</button><button class="btn-small purple clickable" data-action="kb-open:ios-custom">➕ Своё по имени</button></div><div class="apps-grid">${gridHtml}</div>`;
       });
     } else if (appName === 'settings') {
-      titles.forEach(t => t.textContent = 'Настройки — Обои рабочего стола');
+      titles.forEach(t => t.textContent = 'Настройки VR и Oculus');
       bodies.forEach(b => {
-        b.innerHTML = `
-          <div style="font-size:14px; font-weight:700; color:#1e293b;">Выберите фон рабочего стола:</div>
-          <div class="wp-grid">
-            <div class="wp-option clickable" data-action="wp-default" style="background: radial-gradient(circle, #1e293b, #02040a);">1. Стандартный</div>
-            <div class="wp-option clickable" data-action="wp-vr-grid" style="background: linear-gradient(180deg, #050814, #1e1b4b); border-color:#38bdf8;">2. VR Кибер-сетка 3D</div>
-            <div class="wp-option clickable" data-action="wp-vr-space" style="background: radial-gradient(circle, #4c1d95, #030712);">3. VR Открытый космос</div>
-            <div class="wp-option clickable" data-action="wp-sequoia" style="background: linear-gradient(160deg, #38bdf8, #172554);">4. macOS Sequoia</div>
-          </div>
-        `;
+        b.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><button class="btn-small green clickable" data-action="recenter-gyro">🎯 Выровнять горизонт</button><button class="btn-small purple clickable" data-action="mode">👓 1 / 2 глаза</button><button class="btn-small gray clickable" data-action="ipd-minus">➖ Линзы (IPD)</button><button class="btn-small gray clickable" data-action="ipd-plus">➕ Линзы (IPD)</button></div><div style="font-size:12px;font-weight:700;color:#1e293b;">Обои рабочего стола:</div><div class="wp-grid"><div class="wp-option clickable" data-action="wp-sequoia" style="background:linear-gradient(160deg,#38bdf8,#1d4ed8);">macOS Sequoia</div><div class="wp-option clickable" data-action="wp-default" style="background:#0f172a;">Стандартный</div><div class="wp-option clickable" data-action="wp-vr-grid" style="background:#1e1b4b;">Кибер-сетка 3D</div><div class="wp-option clickable" data-action="wp-vr-space" style="background:#030712;">Космос</div></div>`;
       });
     }
     bindEvents();
   }
 
-  function updateQueryDisplay() {
-    document.querySelectorAll('#query-display').forEach(el => {
-      el.textContent = searchQuery || 'Поиск в Google или адрес сайта...';
-    });
-    if (document.querySelector('.win-title')?.textContent.includes('Перенос')) {
-      openApp('add-ios');
-    }
-  }
-
-  function performInAppSearch(query) {
-    const q = (query || searchQuery).trim();
-    if (!q) {
-      kbVisible = true;
-      document.querySelectorAll('.vr-keyboard').forEach(k => k.classList.remove('hidden'));
-      return;
-    }
-    searchQuery = q;
-    kbVisible = false;
-    document.querySelectorAll('.vr-keyboard').forEach(k => k.classList.add('hidden'));
-    updateQueryDisplay();
-
-    let targetUrl = '';
-    if (q.includes('.') && !q.includes(' ')) {
-      targetUrl = q.startsWith('http') ? q : 'https://' + q;
-    } else {
-      targetUrl = 'https://www.google.com/search?igu=1&q=' + encodeURIComponent(q);
-    }
-
-    document.querySelectorAll('#safari-viewport').forEach(vp => {
-      vp.innerHTML = `<iframe class="safari-frame" src="${targetUrl}" allow="gyroscope; accelerometer; xr-spatial-tracking; fullscreen"></iframe>`;
-    });
-  }
-
-  function runAction(action) {
-    if (!action) return;
-
-    if (action === 'win-close') {
-      windowState = 'hidden';
-      applyWindowState();
-    } else if (action === 'win-minimize') {
-      windowState = (windowState === 'minimized') ? 'normal' : 'minimized';
-      applyWindowState();
-    } else if (action === 'win-maximize') {
-      windowState = (windowState === 'maximized') ? 'normal' : 'maximized';
-      applyWindowState();
-    } else if (action === 'open-safari') {
-      openApp('safari');
-    } else if (action === 'safari-home') {
-      searchQuery = '';
-      openApp('safari');
-    } else if (action === 'open-apps') {
-      openApp('apps');
-    } else if (action === 'open-add-ios') {
-      customAppName = '';
-      openApp('add-ios');
-    } else if (action === 'open-settings') {
-      openApp('settings');
-    } else if (action.startsWith('wp-')) {
-      currentWp = action;
-      document.querySelectorAll('.eye').forEach(e => e.className = `eye ${currentWp}`);
-    } else if (action === 'mode') {
-      isSplit = !isSplit;
-      document.getElementById('btn-vr').textContent = isSplit ? 'Обычный экран' : 'VR Очки (2 глаза)';
-      renderEyes();
-    } else if (action === 'toggle-kb') {
-      kbVisible = !kbVisible;
-      document.querySelectorAll('.vr-keyboard').forEach(k => k.classList.toggle('hidden', !kbVisible));
-    } else if (action === 'show-kb') {
-      kbVisible = true;
-      document.querySelectorAll('.vr-keyboard').forEach(k => k.classList.remove('hidden'));
-    } else if (action === 'kb-lang') {
-      kbLang = kbLang === 'RU' ? 'EN' : 'RU';
-      const isAdd = document.querySelector('.win-title')?.textContent.includes('Перенос');
-      refreshKeyboardUI(isAdd ? 'save-ios-app' : 'inapp-search', isAdd ? 'Сохранить' : 'Найти');
-    } else if (action.startsWith('quick-search:')) {
-      performInAppSearch(action.replace('quick-search:', ''));
-    } else if (action === 'inapp-search') {
-      performInAppSearch(searchQuery);
-    } else if (action === 'save-ios-app') {
-      const name = customAppName.trim();
-      if (name) {
-        const shortcutUrl = 'shortcuts://run-shortcut?name=' + encodeURIComponent(name);
-        userApps.push({ name: name, url: shortcutUrl });
-        localStorage.setItem('vr_ios_apps', JSON.stringify(userApps));
-        kbVisible = false;
+  function runAction(a) {
+    if (!a) return;
+    if (a === 'win-close') { hideKeyboard(); windowState = 'hidden'; applyWindowState(); }
+    else if (a === 'win-minimize') { windowState = windowState === 'minimized' ? 'normal' : 'minimized'; applyWindowState(); }
+    else if (a === 'win-maximize') { windowState = windowState === 'maximized' ? 'normal' : 'maximized'; applyWindowState(); }
+    else if (a === 'open-safari') openApp('safari');
+    else if (a === 'safari-home') { currentBrowserUrl = ''; openApp('safari'); }
+    else if (a === 'safari-external') { const t = currentBrowserUrl || normalizeUrlOrSearch(inputBuffers.safari); if (t) window.open(t, '_blank'); }
+    else if (a === 'safari-to-cinema') { const t = currentBrowserUrl || normalizeUrlOrSearch(inputBuffers.safari) || 'https://www.bing.com'; openRealCinema(/\.(mp4|webm|mov|m3u8)(\?|$)/i.test(t) ? 'video' : 'iframe', t, 'hall'); }
+    else if (a.startsWith('go-url:')) { const u = a.replace('go-url:', ''); inputBuffers.safari = u; loadUrlInSafari(u); }
+    else if (a === 'open-cinema') openApp('cinema');
+    else if (a === 'cinema-open-url') { const t = normalizeUrlOrSearch(inputBuffers['cinema-url']) || currentBrowserUrl || demoVideos.at(0).url; openRealCinema(/\.(mp4|webm|mov|m3u8)(\?|$)/i.test(t) ? 'video' : 'iframe', t, /360|vr/i.test(t) ? '360' : 'hall'); }
+    else if (a === 'cinema-pick-file') fileInput.click();
+    else if (a.startsWith('cinema-demo:')) { const item = demoVideos.at(parseInt(a.split(':').at(1), 10)); if (!item) return; if (item.type === 'pick-file') { fileInput.click(); return; } openRealCinema(item.type || 'video', item.url, item.viewMode); }
+    else if (a === 'cin-playpause') document.querySelectorAll('.real-cinema video').forEach(v => v.paused ? v.play().catch(() => {}) : v.pause());
+    else if (a === 'cin-mode') { const o = ['hall', '360', 'sbs']; cinemaViewMode = o.at((o.indexOf(cinemaViewMode) + 1) % o.length); syncCinemaDOM(); }
+    else if (a === 'cin-exit') closeRealCinema();
+    else if (a === 'open-apps') openApp('apps');
+    else if (a.startsWith('apps-tab:')) { appsTab = a.split(':').at(1); openApp('apps'); }
+    else if (a.startsWith('install-from-list:')) { const it = iosStoreCatalog.at(parseInt(a.split(':').at(1), 10)); if (it && !userApps.some(u => u.name === it.name)) { userApps.push({ name: it.name, scheme: it.scheme, web: it.web }); localStorage.setItem('vr_ios_apps_v3', JSON.stringify(userApps)); } appsTab = 'installed'; openApp('apps'); }
+    else if (a.startsWith('launch-ios:')) { const parts = action.replace('launch-ios:', '').split('|').map(decodeURIComponent); const s = parts.at(0), w = parts.at(1); if (s) { window.location.href = s; if (w) setTimeout(() => { openApp('safari'); loadUrlInSafari(w); }, 900); } }
+    else if (a === 'open-settings') openApp('settings');
+    else if (a === 'recenter-gyro') recenterGyro();
+    else if (a === 'ipd-minus') { ipdOffset = Math.max(-24, ipdOffset - 4); applyIpd(); }
+    else if (a === 'ipd-plus') { ipdOffset = Math.min(24, ipdOffset + 4); applyIpd(); }
+    else if (a.startsWith('wp-')) { currentWp = a; document.querySelectorAll('.eye').forEach(e => e.className = `eye ${currentWp}`); }
+    else if (a === 'mode') { isSplit = !isSplit; document.getElementById('btn-vr').textContent = isSplit ? 'Обычный экран' : 'VR Очки (2 глаза)'; renderEyes(); }
+    else if (a.startsWith('kb-open:')) showKeyboardFor(a.split(':').at(1));
+    else if (a === 'kb-hide') hideKeyboard();
+    else if (a === 'kb-lang') { kbLang = kbLang === 'RU' ? 'EN' : 'RU'; renderFloatingKeyboard(); }
+    else if (a === 'kb-https') { inputBuffers[kbTarget] = 'https://' + (inputBuffers[kbTarget] || '').replace(/^https?:\/\//i, ''); renderFloatingKeyboard(); }
+            else if (a === 'kb-dotru') { inputBuffers[kbTarget] = (inputBuffers[kbTarget] || '') + '.ru'; renderFloatingKeyboard(); }
+    else if (a.startsWith('kb-char:')) { inputBuffers[kbTarget] = (inputBuffers[kbTarget] || '') + a.replace('kb-char:', ''); renderFloatingKeyboard(); }
+    else if (a === 'kb-space') { inputBuffers[kbTarget] = (inputBuffers[kbTarget] || '') + ' '; renderFloatingKeyboard(); }
+    else if (a === 'kb-back') { inputBuffers[kbTarget] = (inputBuffers[kbTarget] || '').slice(0, -1); renderFloatingKeyboard(); }
+    else if (a === 'kb-clear') { inputBuffers[kbTarget] = ''; renderFloatingKeyboard(); }
+    else if (a === 'kb-submit') {
+      const v = (inputBuffers[kbTarget] || '').trim();
+      if (kbTarget === 'safari') loadUrlInSafari(v);
+      else if (kbTarget === 'cinema-url') {
+        const u = normalizeUrlOrSearch(v);
+        if (u) openRealCinema(/\.(mp4|webm|mov|m3u8)(\?|$)/i.test(u) ? 'video' : 'iframe', u, 'hall');
+      } else if (kbTarget === 'ios-custom' && v) {
+        userApps.push({ name: v, scheme: 'shortcuts://run-shortcut?name=' + encodeURIComponent(v), web: '' });
+        localStorage.setItem('vr_ios_apps_v3', JSON.stringify(userApps));
+        hideKeyboard();
+        appsTab = 'installed';
         openApp('apps');
       }
-    } else if (action.startsWith('run-ios-app:')) {
-      const idx = parseInt(action.replace('run-ios-app:', ''), 10);
-      if (userApps[idx]) {
-        window.location.href = userApps[idx].url;
-      }
-    } else if (action.startsWith('run-scheme:')) {
-      const scheme = action.replace('run-scheme:', '');
-      window.location.href = scheme;
-    } else if (action.startsWith('kb-char:')) {
-      const ch = action.replace('kb-char:', '');
-      if (document.querySelector('.win-title')?.textContent.includes('Перенос')) {
-        customAppName += ch;
-      } else {
-        searchQuery += ch;
-      }
-      updateQueryDisplay();
-    } else if (action === 'kb-space') {
-      if (document.querySelector('.win-title')?.textContent.includes('Перенос')) {
-        customAppName += ' ';
-      } else {
-        searchQuery += ' ';
-      }
-      updateQueryDisplay();
-    } else if (action === 'kb-back') {
-      if (document.querySelector('.win-title')?.textContent.includes('Перенос')) {
-        customAppName = customAppName.slice(0, -1);
-      } else {
-        searchQuery = searchQuery.slice(0, -1);
-      }
-      updateQueryDisplay();
-    } else if (action === 'kb-clear') {
-      if (document.querySelector('.win-title')?.textContent.includes('Перенос')) {
-        customAppName = '';
-      } else {
-        searchQuery = '';
-      }
-      updateQueryDisplay();
+    }
+  }
+
+  function applyIpd() {
+    const eyes = Array.from(document.querySelectorAll('.eye .world'));
+    if (eyes.length === 2) {
+      eyes.at(0).style.left = `${ipdOffset}px`;
+      eyes.at(1).style.left = `${-ipdOffset}px`;
     }
   }
 
@@ -1028,154 +554,224 @@
     });
   }
 
-  function updateClockAndBattery() {
-    const now = new Date();
-    const str = now.toTimeString().slice(0, 5);
-    document.querySelectorAll('.clock').forEach(c => c.textContent = str);
-
-    if (navigator.getBattery) {
-      navigator.getBattery().then(bat => {
-        const lvl = Math.round(bat.level * 100) + '%';
-        document.querySelectorAll('.bat-status').forEach(b => b.textContent = lvl);
-      });
-    }
+  function getScreenAngle() {
+    return (screen.orientation && typeof screen.orientation.angle === 'number')
+      ? screen.orientation.angle
+      : (typeof window.orientation === 'number' ? window.orientation : 0);
   }
-  setInterval(updateClockAndBattery, 10000);
 
-  // Вращение 3D-мира: мышкой на ПК + гироскопом на iPhone
-  let rotX = 0, rotY = 0;
-  window.addEventListener('mousemove', (e) => {
-    const nx = (e.clientX / window.innerWidth - 0.5) * 2;
-    const ny = (e.clientY / window.innerHeight - 0.5) * 2;
-    rotY = -nx * 16;
-    rotX = ny * 10;
+  function recenterGyro() {
+    baseAlpha = rawAlpha;
+    baseBeta = rawBeta;
+    baseGamma = rawGamma;
+    rotX = 0;
+    rotY = 0;
     applyTransform();
-  });
+  }
+
+  function normalizeAngleDelta(c, b) {
+    let d = c - b;
+    while (d > 180) d -= 360;
+    while (d < -180) d += 360;
+    return d;
+  }
 
   function handleOrientation(e) {
     if (e.beta === null || e.gamma === null) return;
-    rotX = Math.max(-25, Math.min(25, (e.beta - 45) * 0.5));
-    rotY = Math.max(-35, Math.min(35, e.gamma * 0.6));
+    rawAlpha = e.alpha || 0;
+    rawBeta = e.beta;
+    rawGamma = e.gamma;
+    if (baseBeta === null || baseGamma === null) {
+      recenterGyro();
+      return;
+    }
+    const angle = getScreenAngle();
+    const dAlpha = normalizeAngleDelta(rawAlpha, baseAlpha);
+    const dBeta = rawBeta - baseBeta;
+    const dGamma = rawGamma - baseGamma;
+    let pitch = 0, yaw = 0;
+    if (angle === 90) {
+      pitch = -dGamma * 0.75;
+      yaw = dAlpha * 0.85;
+    } else if (angle === -90 || angle === 270) {
+      pitch = dGamma * 0.75;
+      yaw = dAlpha * 0.85;
+    } else {
+      pitch = dBeta * 0.65;
+      yaw = -dGamma * 0.75;
+    }
+    rotX = Math.max(-28, Math.min(28, pitch));
+    rotY = Math.max(-38, Math.min(38, yaw));
     applyTransform();
   }
 
   function applyTransform() {
+    const inCinema = cinemaType !== 'none';
     document.querySelectorAll('.world').forEach(w => {
-      w.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+      w.style.transform = inCinema ? 'none' : `rotateY(${rotY}deg) rotateX(${rotX}deg)`;
+    });
+    document.querySelectorAll('.real-cinema.active .cinema-3d-hall').forEach(h => {
+      h.style.transform = cinemaViewMode === 'hall'
+        ? `translateZ(180px) rotateY(${-rotY * 1.1}deg) rotateX(${-rotX * 1.1}deg)`
+        : 'none';
+    });
+    if (cinemaType === 'video' && cinemaViewMode === '360') {
+      document.querySelectorAll('.real-cinema.full-immersion.is-360 video').forEach(v => {
+        v.style.transform = `translate(${rotY * 8}px,${-rotX * 7}px)`;
+      });
+    }
+  }
+
+  window.addEventListener('orientationchange', () => setTimeout(recenterGyro, 250));
+  window.addEventListener('mousemove', (e) => {
+    if (baseBeta !== null) return;
+    rotY = -((e.clientX / window.innerWidth) - 0.5) * 32;
+    rotX = ((e.clientY / window.innerHeight) - 0.5) * 20;
+    applyTransform();
+  });
+
+  function getVisibleClickables() {
+    const f = document.querySelector('.eye');
+    if (!f) return new Array();
+    return Array.from(f.querySelectorAll('.clickable')).filter(el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && el.offsetParent !== null;
     });
   }
 
-  // Наведение прицела поворотом головы, клик — по кнопке джойстика
-  let currentTargetedEl = null;
+  function clearPadFocus() {
+    document.querySelectorAll('.pad-focus').forEach(el => el.classList.remove('pad-focus'));
+  }
+
+  function movePadFocus(dir) {
+    const list = getVisibleClickables();
+    if (!list.length) return;
+    padFocusIndex = (padFocusIndex < 0 || padFocusIndex >= list.length)
+      ? 0
+      : (padFocusIndex + dir + list.length) % list.length;
+    clearPadFocus();
+    const chosen = list.at(padFocusIndex);
+    chosen.classList.add('pad-focus');
+    chosen.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 
   setInterval(() => {
     const eye = document.querySelector('.eye');
     if (!eye) return;
     const rect = eye.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-
-    const el = document.elementFromPoint(cx, cy);
+    const el = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     const target = el ? el.closest('.clickable') : null;
-    const reticles = document.querySelectorAll('.reticle');
-
-    if (target !== currentTargetedEl) {
-      if (currentTargetedEl) currentTargetedEl.classList.remove('focus-hover');
-      currentTargetedEl = target;
-      if (currentTargetedEl) {
-        currentTargetedEl.classList.add('focus-hover');
-        reticles.forEach(r => r.classList.add('targeted'));
-      } else {
-        reticles.forEach(r => r.classList.remove('targeted'));
+    if (target !== gazeTarget) {
+      if (gazeTarget) gazeTarget.classList.remove('focus-hover');
+      gazeTarget = target;
+      if (gazeTarget) {
+        gazeTarget.classList.add('focus-hover');
+        clearPadFocus();
+        padFocusIndex = -1;
       }
+      document.querySelectorAll('.reticle').forEach(r => r.classList.toggle('targeted', !!gazeTarget));
     }
-  }, 80);
+  }, 85);
 
-  function triggerHeadGazeClick() {
+  function triggerPrimaryClick() {
     document.querySelectorAll('.reticle').forEach(r => {
       r.classList.add('clicking');
       setTimeout(() => r.classList.remove('clicking'), 140);
     });
-    if (currentTargetedEl && currentTargetedEl.dataset.action) {
-      runAction(currentTargetedEl.dataset.action);
-    }
+    const list = getVisibleClickables();
+    const activeEl = (padFocusIndex >= 0 && list.at(padFocusIndex)) ? list.at(padFocusIndex) : gazeTarget;
+    if (activeEl?.dataset.action) runAction(activeEl.dataset.action);
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') triggerHeadGazeClick();
-    else if (e.key === 'Escape') runAction('win-close');
+    if (e.key === 'Enter') triggerPrimaryClick();
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') movePadFocus(1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') movePadFocus(-1);
+    else if (e.key === 'Escape') {
+      if (kbVisible) hideKeyboard();
+      else if (cinemaType !== 'none') closeRealCinema();
+      else runAction('win-close');
+    }
   });
 
   function updateGamepadBadge() {
     document.querySelectorAll('#pad-status').forEach(el => {
-      if (gamepadConnected) {
-        el.textContent = '🎮 Джойстик готов: наведите головой и нажмите кнопку на пульте';
-        el.classList.add('connected');
-      } else {
-        el.textContent = '🎮 Наведите головой + нажмите кнопку джойстика';
-        el.classList.remove('connected');
-      }
+      el.textContent = gamepadConnected
+        ? '🎮 Джойстик готов: наведите головой или стиком + кнопка'
+        : '🎮 Наведите головой + нажмите кнопку джойстика';
+      el.classList.toggle('connected', gamepadConnected);
     });
   }
 
-  window.addEventListener('gamepadconnected', () => {
-    gamepadConnected = true;
-    updateGamepadBadge();
-  });
+  window.addEventListener('gamepadconnected', () => { gamepadConnected = true; updateGamepadBadge(); });
+  window.addEventListener('gamepaddisconnected', () => { gamepadConnected = false; updateGamepadBadge(); });
 
-  window.addEventListener('gamepaddisconnected', () => {
-    gamepadConnected = false;
-    updateGamepadBadge();
-  });
-
-  let lastAnyBtn = false;
-  let lastBackBtn = false;
-
-  function pollGamepad() {
-    const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let prevA = false, prevB = false, prevStart = false;
+  (function pollGamepad() {
+    const gamepads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : new Array();
+    const now = performance.now();
     for (let i = 0; i < gamepads.length; i++) {
-      const gp = gamepads[i];
+      const gp = gamepads.at(i);
       if (!gp) continue;
-      if (!gamepadConnected) {
-        gamepadConnected = true;
-        updateGamepadBadge();
+      if (!gamepadConnected) { gamepadConnected = true; updateGamepadBadge(); }
+      const axX = gp.axes.at(0) || 0, axY = gp.axes.at(1) || 0;
+      if (now - lastStickMove > 210) {
+        if (axX > 0.55 || axY > 0.55 || gp.buttons.at(15)?.pressed || gp.buttons.at(13)?.pressed) {
+          movePadFocus(1);
+          lastStickMove = now;
+        } else if (axX < -0.55 || axY < -0.55 || gp.buttons.at(14)?.pressed || gp.buttons.at(12)?.pressed) {
+          movePadFocus(-1);
+          lastStickMove = now;
+        }
       }
+      const btnA = !!(gp.buttons.at(0)?.pressed || gp.buttons.at(2)?.pressed || gp.buttons.at(3)?.pressed || gp.buttons.at(7)?.pressed);
+      if (btnA && !prevA) triggerPrimaryClick();
+      prevA = btnA;
 
-      const backBtn = !!gp.buttons[1]?.pressed;
-      if (backBtn && !lastBackBtn) {
-        runAction('win-close');
+      const btnB = !!gp.buttons.at(1)?.pressed;
+      if (btnB && !prevB) {
+        if (kbVisible) hideKeyboard();
+        else if (cinemaType !== 'none') closeRealCinema();
+        else runAction('win-close');
       }
-      lastBackBtn = backBtn;
+      prevB = btnB;
 
-      const actionBtn = !!(gp.buttons[0]?.pressed || gp.buttons[2]?.pressed || gp.buttons[3]?.pressed || gp.buttons[7]?.pressed);
-      if (actionBtn && !lastAnyBtn) {
-        triggerHeadGazeClick();
-      }
-      lastAnyBtn = actionBtn;
+      const btnStart = !!(gp.buttons.at(8)?.pressed || gp.buttons.at(9)?.pressed);
+      if (btnStart && !prevStart) recenterGyro();
+      prevStart = btnStart;
     }
     requestAnimationFrame(pollGamepad);
+  })();
+
+  function updateClockAndBattery() {
+    const now = new Date();
+    const days = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+    document.querySelectorAll('.clock').forEach(c => c.textContent = now.toTimeString().slice(0, 5));
+    document.querySelectorAll('#w-month').forEach(m => m.textContent = days.at(now.getDay()));
+    document.querySelectorAll('#w-day').forEach(d => d.textContent = now.getDate());
   }
-  requestAnimationFrame(pollGamepad);
 
-  document.getElementById('btn-vr').addEventListener('click', () => {
-    isSplit = !isSplit;
-    document.getElementById('btn-vr').textContent = isSplit ? 'Обычный экран' : 'VR Очки (2 глаза)';
-    renderEyes();
-  });
-
+  document.getElementById('btn-vr').addEventListener('click', () => runAction('mode'));
   document.getElementById('btn-gyro').addEventListener('click', async () => {
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      const res = await DeviceOrientationEvent.requestPermission();
-      if (res === 'granted') {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res === 'granted') {
+          baseBeta = null;
+          window.addEventListener('deviceorientation', handleOrientation);
+          alert('Гироскоп iPhone 14 включен!');
+        }
+      } else {
+        baseBeta = null;
         window.addEventListener('deviceorientation', handleOrientation);
-        alert('Гироскоп включен! Поверните телефон горизонтально и вставьте в очки.');
+        alert('Отслеживание поворота активировано.');
       }
-    } else {
-      window.addEventListener('deviceorientation', handleOrientation);
-      alert('Отслеживание поворота активировано.');
+    } catch (err) {
+      alert('Для работы гироскопа откройте страницу по HTTPS (через GitHub Pages).');
     }
   });
 
+  setInterval(updateClockAndBattery, 10000);
   renderEyes();
 </script>
 </body>
